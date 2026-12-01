@@ -173,8 +173,14 @@
   }
 
   @page thermal {
-    size: 80mm 200mm;
+    size: auto;
     margin: 0;
+  }
+
+  html,
+  body {
+    width: 80mm !important;
+    margin: 0 !important;
   }
 
   body * {

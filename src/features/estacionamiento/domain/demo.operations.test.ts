@@ -335,6 +335,24 @@ describe("estado demo del estacionamiento", () => {
     });
     assert.equal(adjustmentWithoutReason.success, false);
 
+    const exactCashCount = applyDemoAction(adjustmentOut.state, {
+      type: "close-shift",
+      id: "cash-count-exact",
+      occurredAt: "2026-11-09T11:20:00.000-03:00",
+      countedCents: 65_000,
+    });
+    assert.equal(exactCashCount.success, true);
+    assert.equal(exactCashCount.state.cashCounts.at(-1)?.differenceCents, 0);
+
+    const surplusCashCount = applyDemoAction(adjustmentOut.state, {
+      type: "close-shift",
+      id: "cash-count-surplus",
+      occurredAt: "2026-11-09T11:20:00.000-03:00",
+      countedCents: 66_000,
+    });
+    assert.equal(surplusCashCount.success, true);
+    assert.equal(surplusCashCount.state.cashCounts.at(-1)?.differenceCents, 1_000);
+
     const negativeCashCount = applyDemoAction(adjustmentOut.state, {
       type: "close-shift",
       id: "cash-count-negative",

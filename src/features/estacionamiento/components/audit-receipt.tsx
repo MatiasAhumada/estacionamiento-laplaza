@@ -52,7 +52,7 @@ export function AuditReceipt({
 
   return (
     <article
-      className={`${printable ? "audit-print" : ""} grid gap-5 text-foreground`}
+      className={`${printable ? "audit-print thermal-receipt" : ""} grid gap-5 text-foreground`}
     >
       <header className="grid gap-3 border-b-2 border-primary pb-4 sm:grid-cols-[1fr_auto] sm:items-end">
         <div>
