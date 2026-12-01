@@ -1,5 +1,7 @@
 # Cambios frontend aprobados para implementación posterior
 
+> Registro de la etapa anterior. La [revisión del 30/11](cambios-frontend-2026-11-30.md) actualiza el acceso, las operaciones del empleado, la rendición y el alcance de almacenamiento.
+
 Fecha: 12 de noviembre de 2026. Este documento describe decisiones de producto y trabajo pendiente. **No indica que los cambios ya estén implementados.** La rama `dev` conserva por ahora el mapa de ocupación, la asignación ilustrativa de posiciones, el cierre con importes visibles y el selector libre de rol. Alcance: interfaz y estado simulado del frontend, sin backend, API, Prisma, migraciones, facturación real ni hardware.
 
 ## Decisiones confirmadas

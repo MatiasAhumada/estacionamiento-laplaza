@@ -6,9 +6,11 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 ## Estacionamiento La Plaza
 
+**Revisión vigente del 30/11/2026:** leer [maqueta frontend](docs/estacionamiento/cambios-frontend-2026-11-30.md). El empleado opera ingresos, salidas y cierre a ciegas. El login usa usuario y contraseña ficticios. La nueva maqueta conserva datos solo en memoria durante la navegación. Esta revisión reemplaza las decisiones anteriores de emisión de auditoría por el empleado y persistencia de sesión.
+
 Playa tradicional atendida por empleados. La demo frontend demostrará **ingreso → estadía → cobro → egreso**, caja/arqueo y administración con una fuente única de datos simulados. No existen barreras, cámaras, sensores, OCR ni asignación automática de cocheras en el alcance.
 
-Roles: **empleado** (terminal simple con F1 Auto, F2 Camioneta, F3 Moto y F4 Cobrar; operaciones por modales y emisión de auditoría textual) y **administrador** (estadísticas y lista textual de ocupación en Inicio, movimientos, empleados, tarifas, caja y reportes). Se planifica un login compartido por rol solo para la demo frontend, sin prometer autenticación segura de producción; no hay límite arbitrario de empleados. La nueva decisión elimina el mapa y la asignación de cocheras.
+Roles: **empleado** (F1 Auto, F2 Camioneta, F3 Moto, F4 salida con cobro y cierre de caja a ciegas) y **administrador** (ocupación textual en Inicio, métricas por empleado, movimientos, cuentas de personal, tarifas, cajas cerradas y reportes). El acceso por rol se simula en frontend. El arqueo imprimible se presenta al empleado después del cierre.
 
 Reglas críticas: patente **parcial alfanumérica** normalizada a mayúsculas, sin máscara argentina ni unicidad; cada estadía tiene ID independiente. Coincidencias ambiguas exigen elección explícita. Efectivo es predeterminado; se registra recibido, vuelto y neto. Débito y transferencia son confirmaciones simuladas. Ticket de ingreso es operativo. La solicitud opcional de factura al egreso no emite comprobante fiscal ni CAE.
 
