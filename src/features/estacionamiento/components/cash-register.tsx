@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Wallet01Icon } from "@hugeicons/core-free-icons";
@@ -25,6 +25,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DEMO_CURRENCY, DEMO_LOCALE } from "@/constants/demo.constant";
 import { useDemoState } from "@/features/estacionamiento/demo/demo-provider";
+import { useDemoAuth } from "@/features/estacionamiento/auth/demo-auth-provider";
 import {
   selectActiveShift,
   selectCashSummary,
@@ -60,14 +61,16 @@ export function CashReceipt({
   employeeName,
   shiftLabel,
   onPrint,
+  showPrintAction = false,
 }: Readonly<{
   cashCount: DemoCashCount;
   employeeName: string;
   shiftLabel: string;
   onPrint: () => void;
+  showPrintAction?: boolean;
 }>) {
   return (
-    <Card className="print-receipt border-primary/15 shadow-sm">
+    <Card className="print-receipt thermal-receipt border-primary/15 shadow-sm">
       <CardHeader>
         <p className="text-xs font-bold tracking-[0.14em] text-secondary uppercase">
           Rendición de caja · Demo
@@ -140,13 +143,15 @@ export function CashReceipt({
           Comprobante operativo de demostración. Conservado en esta sesión del
           navegador.
         </p>
-        <Button
-          className="no-print min-h-11 w-full sm:w-fit"
-          onClick={onPrint}
-          variant="outline"
-        >
-          Imprimir rendición
-        </Button>
+        {showPrintAction ? (
+          <Button
+            className="no-print min-h-11 w-full sm:w-fit"
+            onClick={onPrint}
+            variant="outline"
+          >
+            Imprimir rendición
+          </Button>
+        ) : null}
       </CardContent>
     </Card>
   );
@@ -154,6 +159,7 @@ export function CashReceipt({
 
 export function CashRegister() {
   const { state, isHydrated, runDemoOperation } = useDemoState();
+  const { finishShiftAndLogout } = useDemoAuth();
   const [isCloseOpen, setIsCloseOpen] = useState(false);
   const [isAdjustmentOpen, setIsAdjustmentOpen] = useState(false);
   const [countedAmount, setCountedAmount] = useState("");
@@ -163,6 +169,12 @@ export function CashRegister() {
   const [errorMessage, setErrorMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submitLock = useRef(false);
+  const printRequested = useRef(false);
+  const [receiptToPrint, setReceiptToPrint] = useState<{
+    cashCount: DemoCashCount;
+    employeeName: string;
+    shiftLabel: string;
+  }>();
   const activeShift = selectActiveShift(state);
   const activeEmployee = activeShift
     ? selectEmployee(state, activeShift.employeeId)
@@ -218,11 +230,37 @@ export function CashRegister() {
       return;
     }
 
+    const closedCashCount = result.state.cashCounts.find(
+      (cashCount) => cashCount.shiftId === activeShift.id,
+    );
+
+    if (!closedCashCount) {
+      setErrorMessage("El turno cerró, pero no se pudo preparar la rendición.");
+      submitLock.current = false;
+      setIsSubmitting(false);
+      return;
+    }
+
     setCountedAmount("");
     setIsCloseOpen(false);
     setIsSubmitting(false);
     submitLock.current = false;
+    setReceiptToPrint({
+      cashCount: closedCashCount,
+      employeeName: activeEmployee?.displayName ?? "Empleado",
+      shiftLabel: activeShift.label ?? "Turno",
+    });
   }
+
+  useEffect(() => {
+    if (!receiptToPrint || printRequested.current) {
+      return;
+    }
+
+    printRequested.current = true;
+    window.print();
+    finishShiftAndLogout(receiptToPrint.cashCount.employeeId);
+  }, [finishShiftAndLogout, receiptToPrint]);
 
   function handleAdjustment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -338,12 +376,24 @@ export function CashRegister() {
               </p>
             </div>
           ) : null}
-          {!activeShift && isHydrated && latestClosedCount ? (
+          {receiptToPrint ? (
+            <CashReceipt
+              cashCount={receiptToPrint.cashCount}
+              employeeName={receiptToPrint.employeeName}
+              shiftLabel={receiptToPrint.shiftLabel}
+              onPrint={() => window.print()}
+            />
+          ) : null}
+          {!activeShift &&
+          isHydrated &&
+          latestClosedCount &&
+          !receiptToPrint ? (
             <CashReceipt
               cashCount={latestClosedCount}
               employeeName={latestClosedEmployee?.displayName ?? "Empleado"}
               shiftLabel={latestClosedShift?.label ?? "Turno"}
               onPrint={() => window.print()}
+              showPrintAction
             />
           ) : null}
           {!activeShift && isHydrated && !latestClosedCount ? (

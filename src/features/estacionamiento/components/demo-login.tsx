@@ -72,9 +72,9 @@ export function DemoLogin() {
       return;
     }
 
-    if (result.status === "storage-unavailable") {
+    if (result.status === "account-locked") {
       setErrorMessage(
-        "El navegador no pudo guardar la sesión en esta pestaña. Habilitá el almacenamiento e intentá de nuevo.",
+        "Esta cuenta ya cerró su turno en esta ejecución. Recargá la demo para empezar de nuevo.",
       );
       setSubmitting(false);
       return;

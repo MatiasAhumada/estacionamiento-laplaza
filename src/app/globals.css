@@ -172,6 +172,11 @@
     margin: 12mm;
   }
 
+  @page thermal {
+    size: 80mm 200mm;
+    margin: 0;
+  }
+
   body * {
     visibility: hidden !important;
   }
@@ -199,19 +204,32 @@
   .audit-print,
   .audit-print *,
   .print-receipt,
-  .print-receipt * {
+  .print-receipt *,
+  .thermal-receipt,
+  .thermal-receipt * {
     visibility: visible !important;
   }
 
-  .print-receipt {
+  .print-receipt,
+  .thermal-receipt {
     display: block !important;
     position: absolute !important;
-    inset: 0 !important;
-    width: 100% !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 74mm !important;
+    max-width: 74mm !important;
+    min-height: 0 !important;
+    margin: 0 auto !important;
+    padding: 4mm !important;
     border: 0 !important;
     box-shadow: none !important;
     color: #111 !important;
     background: white !important;
+    font:
+      10pt/1.35 Arial,
+      sans-serif !important;
+    break-inside: auto !important;
+    page: thermal;
   }
 
   .print-receipt button {
@@ -220,31 +238,58 @@
 
   .audit-print {
     display: block !important;
-    position: absolute !important;
-    inset: 0 !important;
-    width: 100% !important;
-    padding: 0 !important;
     color: #111 !important;
     background: white !important;
-    font: 11px Arial, sans-serif !important;
+    font:
+      11px Arial,
+      sans-serif !important;
   }
 
-  .audit-print h1 { font-size: 20px; font-weight: bold; }
-  .audit-print h2 { margin: 8px 0; font-size: 15px; font-weight: bold; }
-  .audit-print h3 { margin-top: 16px; font-size: 13px; font-weight: bold; }
-  .audit-print header { border-color: #023047; }
-  .audit-print ol { list-style: none; padding: 0; }
-  .audit-print li { break-inside: avoid; border: 1px solid #bbb; }
-  .audit-print > p { color: #333; }
+  .audit-print h1 {
+    font-size: 20px;
+    font-weight: bold;
+  }
+  .audit-print h2 {
+    margin: 8px 0;
+    font-size: 15px;
+    font-weight: bold;
+  }
+  .audit-print h3 {
+    margin-top: 16px;
+    font-size: 13px;
+    font-weight: bold;
+  }
+  .audit-print header {
+    border-color: #023047;
+  }
+  .audit-print ol {
+    list-style: none;
+    padding: 0;
+  }
+  .audit-print li {
+    break-inside: avoid;
+    border: 1px solid #bbb;
+  }
+  .audit-print > p {
+    color: #333;
+  }
 
   .entry-ticket-print {
-    position: static !important;
-    width: 100% !important;
-    max-width: 360px !important;
-    border: 0 !important;
+    max-width: 74mm !important;
     background: #ffffff !important;
     color: #111111 !important;
-    box-shadow: none !important;
+  }
+
+  .thermal-receipt :is(h1, h2, h3, p, dt, dd, span, strong) {
+    color: #111 !important;
+  }
+
+  .thermal-receipt [class*="border"] {
+    border-color: #777 !important;
+  }
+
+  .thermal-receipt [class*="gap-"] {
+    gap: 2mm !important;
   }
 
   .entry-ticket-actions,

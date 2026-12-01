@@ -4,13 +4,11 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useReducer,
 } from "react";
 
-import { DEMO_SESSION_KEY } from "@/constants/demo.constant";
-import { parseDemoSession, resolveDemoSessionUser } from "./demo-auth";
+import { resolveDemoSessionUser } from "./demo-auth";
 import type { DemoEmployee } from "../domain/demo.types";
 import type {
   DemoLoginCredentials,
@@ -19,27 +17,28 @@ import type {
 
 type DemoAuthenticationResult =
   | { status: "authenticated"; user: DemoSessionUser }
-  | { status: "invalid-credentials" }
-  | { status: "storage-unavailable" };
+  | { status: "account-locked" }
+  | { status: "invalid-credentials" };
 
 interface DemoAuthState {
-  isSessionReady: boolean;
   sessionUser: DemoSessionUser | undefined;
+  blockedEmployeeIds: string[];
 }
 
 type DemoAuthAction =
-  | { type: "restore"; sessionUser: DemoSessionUser | undefined }
   | { type: "authenticate"; sessionUser: DemoSessionUser }
-  | { type: "logout" };
+  | { type: "logout" }
+  | { type: "finish-shift"; employeeId: string };
 
 interface DemoAuthContextValue {
-  isSessionReady: boolean;
+  isSessionReady: true;
   sessionUser: DemoSessionUser | undefined;
   authenticate: (
     credentials: DemoLoginCredentials,
     employees: DemoEmployee[],
   ) => DemoAuthenticationResult;
   logout: () => void;
+  finishShiftAndLogout: (employeeId: string) => void;
 }
 
 const DemoAuthContext = createContext<DemoAuthContextValue | undefined>(
@@ -50,45 +49,30 @@ function demoAuthReducer(
   state: DemoAuthState,
   action: DemoAuthAction,
 ): DemoAuthState {
-  if (action.type === "restore") {
-    return { isSessionReady: true, sessionUser: action.sessionUser };
-  }
-
   if (action.type === "authenticate") {
-    return { isSessionReady: true, sessionUser: action.sessionUser };
+    return { ...state, sessionUser: action.sessionUser };
   }
 
-  return { isSessionReady: true, sessionUser: undefined };
+  if (action.type === "finish-shift") {
+    const blockedEmployeeIds = state.blockedEmployeeIds.includes(
+      action.employeeId,
+    )
+      ? state.blockedEmployeeIds
+      : [...state.blockedEmployeeIds, action.employeeId];
+
+    return { ...state, blockedEmployeeIds, sessionUser: undefined };
+  }
+
+  return { ...state, sessionUser: undefined };
 }
 
 export function DemoAuthProvider({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   const [authState, dispatch] = useReducer(demoAuthReducer, {
-    isSessionReady: false,
     sessionUser: undefined,
+    blockedEmployeeIds: [],
   });
-
-  useEffect(() => {
-    let restoredSession: DemoSessionUser | undefined;
-
-    try {
-      const serializedSession =
-        globalThis.sessionStorage.getItem(DEMO_SESSION_KEY);
-
-      if (serializedSession) {
-        restoredSession = parseDemoSession(serializedSession);
-
-        if (!restoredSession) {
-          globalThis.sessionStorage.removeItem(DEMO_SESSION_KEY);
-        }
-      }
-    } catch {
-      restoredSession = undefined;
-    }
-
-    dispatch({ type: "restore", sessionUser: restoredSession });
-  }, []);
 
   const authenticate = useCallback(
     (
@@ -101,35 +85,39 @@ export function DemoAuthProvider({
         return { status: "invalid-credentials" };
       }
 
-      try {
-        globalThis.sessionStorage.setItem(
-          DEMO_SESSION_KEY,
-          JSON.stringify(resolvedUser),
-        );
-      } catch {
-        return { status: "storage-unavailable" };
+      if (resolvedUser.role === "empleado") {
+        if (!resolvedUser.employeeId) {
+          return { status: "invalid-credentials" };
+        }
+
+        if (authState.blockedEmployeeIds.includes(resolvedUser.employeeId)) {
+          return { status: "account-locked" };
+        }
       }
 
       dispatch({ type: "authenticate", sessionUser: resolvedUser });
       return { status: "authenticated", user: resolvedUser };
     },
-    [],
+    [authState.blockedEmployeeIds],
   );
 
   const logout = useCallback(() => {
-    try {
-      globalThis.sessionStorage.removeItem(DEMO_SESSION_KEY);
-    } catch {
-      dispatch({ type: "logout" });
-      return;
-    }
-
     dispatch({ type: "logout" });
   }, []);
 
-  const contextValue = useMemo(
-    () => ({ ...authState, authenticate, logout }),
-    [authState, authenticate, logout],
+  const finishShiftAndLogout = useCallback((employeeId: string) => {
+    dispatch({ type: "finish-shift", employeeId });
+  }, []);
+
+  const contextValue = useMemo<DemoAuthContextValue>(
+    () => ({
+      ...authState,
+      isSessionReady: true,
+      authenticate,
+      logout,
+      finishShiftAndLogout,
+    }),
+    [authState, authenticate, finishShiftAndLogout, logout],
   );
 
   return (

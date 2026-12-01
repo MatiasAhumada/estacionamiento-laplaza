@@ -25,7 +25,7 @@ export function EntryTicket({
 }: Readonly<{ onPrint: () => void; stay: DemoStay }>) {
   return (
     <div className="grid gap-4">
-      <Card className="entry-ticket-print gap-0 overflow-hidden rounded-2xl border-border bg-white py-0 text-foreground shadow-none">
+      <Card className="entry-ticket-print thermal-receipt gap-0 overflow-hidden rounded-2xl border-border bg-white py-0 text-foreground shadow-none">
         <CardContent className="grid gap-5 p-5 sm:p-6">
           <header className="grid gap-1 border-b border-dashed border-border pb-4 text-center">
             <p className="font-display text-lg font-bold tracking-tight text-primary">
@@ -55,22 +55,32 @@ export function EntryTicket({
               </dd>
             </div>
             <div className="grid gap-1 border-t border-dashed border-border pt-3">
-              <dt className="text-xs text-muted-foreground">Fecha y hora de ingreso</dt>
+              <dt className="text-xs text-muted-foreground">
+                Fecha y hora de ingreso
+              </dt>
               <dd className="text-sm font-medium tabular-nums text-foreground">
                 {formatEntryDate(stay.enteredAt)}
               </dd>
             </div>
           </dl>
           <footer className="border-t border-dashed border-border pt-3 text-center">
-            <p className="text-xs font-medium text-primary">Conservá este comprobante</p>
+            <p className="text-xs font-medium text-primary">
+              Conservá este comprobante
+            </p>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">
-              Comprobante operativo de ingreso. No es una factura ni un comprobante fiscal.
+              Comprobante operativo de ingreso. No es una factura ni un
+              comprobante fiscal.
             </p>
           </footer>
         </CardContent>
       </Card>
       <div className="entry-ticket-actions">
-        <Button className="min-h-12 w-full rounded-xl sm:w-auto" onClick={onPrint} type="button" variant="action">
+        <Button
+          className="min-h-12 w-full rounded-xl sm:w-auto"
+          onClick={onPrint}
+          type="button"
+          variant="action"
+        >
           Imprimir comprobante
         </Button>
       </div>
