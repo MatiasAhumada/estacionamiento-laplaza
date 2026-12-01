@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import { DEMO_SEED_STATE } from "@/constants/demo-fixture.constant";
 import { applyDemoAction } from "./demo.operations";
 import { getLocalDateKey } from "./date.utils";
-import { selectDateRange, selectFinancialReport, selectMovementRecords, selectReportSummary } from "./reporting";
+import { selectDateRange, selectEmployeeOperations, selectFinancialReport, selectMovementRecords, selectReportSummary } from "./reporting";
 import { reportRangeSchema } from "../validation/report-range.schema";
 
 describe("historial y reportes de la demo", () => {
@@ -123,11 +123,32 @@ describe("historial y reportes de la demo", () => {
     assert.equal(report.incomeCents, 820_000);
     assert.equal(report.expenseCents, 20_001);
     assert.equal(report.operatingResultCents, 799_999);
+    assert.equal(report.entryCount, 2);
+    assert.equal(report.exitCount, 2);
     assert.equal(report.periods[0]?.operatingResultCents, 799_999);
     assert.equal(report.employees[0]?.label, "Marcos Díaz");
     assert.equal(report.shifts[0]?.incomeCents, 820_000);
     assert.equal(report.projection.status, "insufficient");
     assert.equal(report.projection.activeDays, 1);
+  });
+
+  it("atribuye operaciones y rendiciones al empleado con filtros de fecha y turno", () => {
+    const report = selectEmployeeOperations(DEMO_SEED_STATE, {
+      from: "2026-11-08",
+      to: "2026-11-08",
+      employeeId: "employee-marcos",
+      shiftId: "shift-closed-yesterday",
+    });
+
+    assert.equal(report.shiftCount, 1);
+    assert.equal(report.entryCount, 2);
+    assert.equal(report.exitCount, 2);
+    assert.equal(report.paymentCount, 2);
+    assert.equal(report.paymentCents, 820_000);
+    assert.equal(report.cashCountCount, 1);
+    assert.equal(report.differenceCents, -200);
+    assert.equal(report.closures[0]?.cashCount.expectedCents, 740_000);
+    assert.equal(report.closures[0]?.cashCount.countedCents, 739_800);
   });
 
   it("proyecta solo con actividad en los siete días de la ventana", () => {

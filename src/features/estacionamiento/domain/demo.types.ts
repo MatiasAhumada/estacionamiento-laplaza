@@ -13,6 +13,8 @@ export type DemoInvoiceRequestStatus = "pending";
 export interface DemoEmployee {
   id: string;
   displayName: string;
+  username: string;
+  password: string;
   active: boolean;
 }
 
@@ -195,7 +197,7 @@ export type DemoAction =
   | { type: "open-shift"; id: string; occurredAt: string; employeeId: string; label: string; openingCashCents: number }
   | { type: "record-expense"; id: string; occurredAt: string; expenseDate: string; category: string; concept: string; method: DemoPaymentMethod; amountCents: number }
   | { type: "create-audit"; id: string; occurredAt: string }
-  | { type: "save-employee"; id: string; occurredAt: string; employeeId?: string; displayName: string; active: boolean }
+  | { type: "save-employee"; id: string; occurredAt: string; employeeId?: string; displayName: string; username: string; password?: string; active: boolean }
   | { type: "save-settings"; id: string; occurredAt: string; settings: DemoSettings }
   | { type: "save-tariffs"; id: string; occurredAt: string; tariffs: DemoTariff[] }
   | { type: "reset"; state: DemoState };

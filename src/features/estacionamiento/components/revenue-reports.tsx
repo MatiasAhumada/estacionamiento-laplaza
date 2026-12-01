@@ -251,7 +251,9 @@ export function RevenueReports() {
         </Card>
       ) : report && rangeValidation.success ? (
         <>
-          <section aria-label="Indicadores financieros del período" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <section aria-label="Indicadores operativos y financieros del período" className="grid grid-cols-2 gap-3 xl:grid-cols-3">
+            <SummaryCard detail="Movimientos atribuidos al operador y turno filtrados" label="Ingresos de vehículos" value={String(report.entryCount)} />
+            <SummaryCard detail="Salidas registradas con cobro" label="Salidas de vehículos" value={String(report.exitCount)} />
             <SummaryCard detail={`${report.paymentCount} cobros confirmados`} label="Cobros netos" value={formatCurrency(report.incomeCents)} />
             <SummaryCard detail={`${report.expenseCount} gastos registrados`} label="Gastos" value={formatCurrency(report.expenseCents)} />
             <SummaryCard detail="Cobros menos gastos registrados" label="Resultado operativo estimado" value={formatCurrency(report.operatingResultCents)} />

@@ -2,9 +2,9 @@ import type { DemoState } from "@/features/estacionamiento/domain/demo.types";
 
 export const DEMO_SEED_STATE: DemoState = {
   employees: [
-    { id: "employee-ana", displayName: "Ana Gómez", active: true },
-    { id: "employee-marcos", displayName: "Marcos Díaz", active: true },
-    { id: "employee-lucia", displayName: "Lucía Pérez", active: true },
+    { id: "employee-ana", displayName: "Ana Gómez", username: "ana", password: "ana12345", active: true },
+    { id: "employee-marcos", displayName: "Marcos Díaz", username: "marcos", password: "marcos12345", active: true },
+    { id: "employee-lucia", displayName: "Lucía Pérez", username: "lucia", password: "lucia12345", active: true },
   ],
   shifts: [
     {

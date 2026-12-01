@@ -9,7 +9,7 @@ const nonNegativeCentsSchema = z.number().int().nonnegative();
 const positiveCentsSchema = z.number().int().positive();
 
 const demoStateSchema = z.object({
-  employees: z.array(z.object({ id: z.string().min(1), displayName: z.string().min(1), active: z.boolean() })),
+  employees: z.array(z.object({ id: z.string().min(1), displayName: z.string().min(1), username: z.string().min(1), password: z.string().min(1), active: z.boolean() })),
   shifts: z.array(z.object({
     id: z.string().min(1),
     label: z.string().min(1).optional(),

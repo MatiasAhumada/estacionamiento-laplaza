@@ -187,6 +187,15 @@
     visibility: hidden !important;
   }
 
+  body:has(.print-receipt)
+    *:not(.print-receipt):not(:has(.print-receipt)):not(.print-receipt *) {
+    display: none !important;
+  }
+
+  body:has(.print-receipt) *:has(.print-receipt):not(.print-receipt) {
+    display: contents !important;
+  }
+
   [data-slot="dialog-content"] {
     position: fixed !important;
     top: 0 !important;
@@ -236,6 +245,10 @@
       sans-serif !important;
     break-inside: auto !important;
     page: thermal;
+  }
+
+  .print-receipt {
+    position: fixed !important;
   }
 
   .print-receipt button {

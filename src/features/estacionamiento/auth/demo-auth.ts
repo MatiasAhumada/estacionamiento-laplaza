@@ -1,10 +1,6 @@
 import { z } from "zod";
 
-import {
-  DEMO_ADMIN_PASSWORD,
-  DEMO_ADMIN_USERNAME,
-  DEMO_EMPLOYEE_PASSWORD,
-} from "@/constants/demo.constant";
+import { DEMO_ADMIN_PASSWORD, DEMO_ADMIN_USERNAME } from "@/constants/demo.constant";
 import type { DemoEmployee } from "../domain/demo.types";
 import type {
   DemoLoginCredentials,
@@ -45,17 +41,13 @@ export function resolveDemoSessionUser(
     return { role: "admin", name: "Administración" };
   }
 
-  if (password !== DEMO_EMPLOYEE_PASSWORD) {
-    return undefined;
-  }
-
-  const normalizedUsername = normalizeEmployeeName(username);
+  const normalizedUsername = normalizeUsername(username);
   const employee = employees.find((candidate) => {
     if (!candidate.active) {
       return false;
     }
 
-    return normalizeEmployeeName(candidate.displayName) === normalizedUsername;
+    return normalizeUsername(candidate.username) === normalizedUsername && candidate.password === password;
   });
 
   if (!employee) {
@@ -89,10 +81,6 @@ export function parseDemoSession(
   return validatedSession.data;
 }
 
-function normalizeEmployeeName(name: string): string {
-  return name
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .trim()
-    .toLocaleLowerCase("es-AR");
+function normalizeUsername(username: string): string {
+  return username.trim().toLocaleLowerCase("es-AR");
 }

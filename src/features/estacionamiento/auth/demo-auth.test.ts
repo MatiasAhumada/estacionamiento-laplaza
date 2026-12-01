@@ -4,7 +4,6 @@ import { describe, it } from "node:test";
 import { DEMO_SEED_STATE } from "@/constants/demo-fixture.constant";
 import {
   DEMO_ADMIN_PASSWORD,
-  DEMO_EMPLOYEE_PASSWORD,
 } from "@/constants/demo.constant";
 import { parseDemoSession, resolveDemoSessionUser } from "./demo-auth";
 
@@ -19,10 +18,10 @@ describe("acceso a la demo por rol", () => {
     );
   });
 
-  it("valida empleados activos por su nombre y conserva su identidad", () => {
+  it("valida empleados activos por usuario y contraseña y conserva su identidad", () => {
     assert.deepEqual(
       resolveDemoSessionUser(
-        { username: "ana gomez", password: DEMO_EMPLOYEE_PASSWORD },
+        { username: " ANA ", password: "ana12345" },
         DEMO_SEED_STATE.employees,
       ),
       { role: "empleado", name: "Ana Gómez", employeeId: "employee-ana" },
@@ -39,21 +38,30 @@ describe("acceso a la demo por rol", () => {
     );
     assert.equal(
       resolveDemoSessionUser(
-        { username: "cuenta-inexistente", password: DEMO_EMPLOYEE_PASSWORD },
+        { username: "cuenta-inexistente", password: "ana12345" },
         DEMO_SEED_STATE.employees,
       ),
       undefined,
     );
     assert.equal(
       resolveDemoSessionUser(
-        { username: "Empleada inactiva", password: DEMO_EMPLOYEE_PASSWORD },
+        { username: "inactiva", password: "clave123" },
         [
           {
             id: "employee-disabled",
             displayName: "Empleada inactiva",
+            username: "inactiva",
+            password: "clave123",
             active: false,
           },
         ],
+      ),
+      undefined,
+    );
+    assert.equal(
+      resolveDemoSessionUser(
+        { username: "ana", password: "incorrecta" },
+        DEMO_SEED_STATE.employees,
       ),
       undefined,
     );

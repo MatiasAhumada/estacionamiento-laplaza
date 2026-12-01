@@ -373,13 +373,30 @@ export function applyDemoAction(state: DemoState, action: DemoAction): DemoOpera
   if (action.type === "create-audit") return createAudit(state, action);
   if (action.type === "save-employee") {
     const displayName = action.displayName.trim();
+    const username = action.username.trim().toLocaleLowerCase("es-AR");
+    const employee = action.employeeId
+      ? state.employees.find((candidate) => candidate.id === action.employeeId)
+      : undefined;
+    const isUsernameValid = /^[a-z0-9._-]{3,32}$/u.test(username);
+    const isUsernameReserved = username === "admin";
+    const hasDuplicateUsername = state.employees.some((candidate) =>
+      candidate.id !== action.employeeId && candidate.username.toLocaleLowerCase("es-AR") === username,
+    );
+    const isPasswordValid = action.password ? action.password.trim().length >= 6 : Boolean(employee);
+
     if (displayName.length < 2) return reject(state, "Ingresá un nombre de al menos dos caracteres.");
-    if (action.employeeId && !state.employees.some((employee) => employee.id === action.employeeId)) {
+    if (!isUsernameValid) return reject(state, "El usuario debe tener entre 3 y 32 caracteres: letras, números, punto, guion o guion bajo.");
+    if (isUsernameReserved) return reject(state, "Ese usuario está reservado para administración.");
+    if (hasDuplicateUsername) return reject(state, "Ya existe una cuenta con ese usuario.");
+    if (!isPasswordValid) return reject(state, "La contraseña ficticia debe tener al menos seis caracteres.");
+    if (action.employeeId && !employee) {
       return reject(state, "El empleado ya no está disponible.");
     }
     return succeed({ ...state, employees: action.employeeId
-      ? state.employees.map((employee) => employee.id === action.employeeId ? { ...employee, displayName, active: action.active } : employee)
-      : [...state.employees, { id: action.id, displayName, active: action.active }] });
+      ? state.employees.map((candidate) => candidate.id === action.employeeId
+        ? { ...candidate, displayName, username, password: action.password?.trim() ?? candidate.password, active: action.active }
+        : candidate)
+      : [...state.employees, { id: action.id, displayName, username, password: action.password?.trim() ?? "", active: action.active }] });
   }
   if (action.type === "save-settings") {
     const settings = action.settings;

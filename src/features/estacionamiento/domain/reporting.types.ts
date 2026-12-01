@@ -1,4 +1,4 @@
-import type { DemoPaymentMethod } from "./demo.types";
+import type { DemoCashCount, DemoPaymentMethod, DemoShift } from "./demo.types";
 
 export type DemoReportPeriod = "daily" | "weekly" | "monthly" | "yearly" | "range";
 
@@ -46,8 +46,32 @@ export interface FinancialReport {
   operatingResultCents: number;
   paymentCount: number;
   expenseCount: number;
+  entryCount: number;
+  exitCount: number;
   periods: FinancialPeriodPoint[];
   employees: FinancialComparisonPoint[];
   shifts: FinancialComparisonPoint[];
   projection: FinancialProjection;
+}
+
+export interface EmployeeCashClosureSummary {
+  cashCount: DemoCashCount;
+  shift: DemoShift | undefined;
+}
+
+export interface EmployeeOperationsSummary {
+  shiftCount: number;
+  entryCount: number;
+  exitCount: number;
+  paymentCount: number;
+  paymentCents: number;
+  cashCountCount: number;
+  differenceCents: number;
+  shifts: DemoShift[];
+  closures: EmployeeCashClosureSummary[];
+}
+
+export interface EmployeeOperationsFilters extends DemoDateRange {
+  employeeId: string;
+  shiftId: string;
 }

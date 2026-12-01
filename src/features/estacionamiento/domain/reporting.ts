@@ -11,7 +11,7 @@ import type {
   DemoState,
   DemoStay,
 } from "./demo.types";
-import type { DemoDateRange, DemoMovementFilters, DemoReportPeriod, FinancialComparisonPoint, FinancialPeriodPoint, FinancialReport, FinancialReportFilters } from "./reporting.types";
+import type { DemoDateRange, DemoMovementFilters, DemoReportPeriod, EmployeeOperationsFilters, EmployeeOperationsSummary, FinancialComparisonPoint, FinancialPeriodPoint, FinancialReport, FinancialReportFilters } from "./reporting.types";
 import { getLocalDateKey } from "./date.utils";
 
 export interface DemoMovementRecord {
@@ -143,6 +143,58 @@ export function selectMovementRecords(
     );
 }
 
+export function selectEmployeeOperations(
+  state: DemoState,
+  filters: EmployeeOperationsFilters,
+): EmployeeOperationsSummary {
+  const movementRecords = selectMovementRecords(state, {
+    ...filters,
+    method: "all",
+  });
+  const employeeShifts = state.shifts.filter((shift) => {
+    const matchesEmployee = shift.employeeId === filters.employeeId;
+    const matchesShift = filters.shiftId === "all" || shift.id === filters.shiftId;
+    const date = getLocalDateKey(new Date(shift.closedAt ?? shift.openedAt));
+    const matchesFrom = !filters.from || date >= filters.from;
+    const matchesTo = !filters.to || date <= filters.to;
+
+    return matchesEmployee && matchesShift && matchesFrom && matchesTo;
+  });
+  const cashClosures = state.cashCounts.filter((cashCount) => {
+    const date = getLocalDateKey(new Date(cashCount.createdAt));
+    const matchesEmployee = cashCount.employeeId === filters.employeeId;
+    const matchesShift = filters.shiftId === "all" || cashCount.shiftId === filters.shiftId;
+    const matchesFrom = !filters.from || date >= filters.from;
+    const matchesTo = !filters.to || date <= filters.to;
+
+    return matchesEmployee && matchesShift && matchesFrom && matchesTo;
+  });
+  const payments = state.payments.filter((payment) => {
+    const date = getLocalDateKey(new Date(payment.paidAt));
+    const matchesEmployee = payment.employeeId === filters.employeeId;
+    const matchesShift = filters.shiftId === "all" || payment.shiftId === filters.shiftId;
+    const matchesFrom = !filters.from || date >= filters.from;
+    const matchesTo = !filters.to || date <= filters.to;
+
+    return matchesEmployee && matchesShift && matchesFrom && matchesTo;
+  });
+
+  return {
+    shiftCount: employeeShifts.length,
+    entryCount: movementRecords.filter((record) => record.movement.kind === "entry").length,
+    exitCount: movementRecords.filter((record) => record.movement.kind === "payment").length,
+    paymentCount: payments.length,
+    paymentCents: payments.reduce((total, payment) => total + payment.netCents, 0),
+    cashCountCount: cashClosures.length,
+    differenceCents: cashClosures.reduce((total, cashCount) => total + cashCount.differenceCents, 0),
+    shifts: employeeShifts,
+    closures: cashClosures.map((cashCount) => ({
+      cashCount,
+      shift: state.shifts.find((shift) => shift.id === cashCount.shiftId),
+    })),
+  };
+}
+
 export function selectReportSummary(
   state: DemoState,
   range: DemoDateRange,
@@ -237,6 +289,18 @@ export function selectFinancialReport(
     .filter((shift) => shiftTotals.has(shift.id))
     .map((shift) => toFinancialComparison(shift.id, shift.label ?? "Turno sin nombre", shiftTotals.get(shift.id)));
   const projection = selectFinancialProjection(payments, expenses, filters.to);
+  const vehicleMovements = state.movements.filter((movement) => {
+    if (movement.kind !== "entry" && movement.kind !== "payment") {
+      return false;
+    }
+
+    const date = getLocalDateKey(new Date(movement.occurredAt));
+    const matchesDate = date >= filters.from && date <= filters.to;
+    const matchesEmployee = filters.employeeId === "all" || movement.employeeId === filters.employeeId;
+    const matchesShift = filters.shiftId === "all" || movement.shiftId === filters.shiftId;
+
+    return matchesDate && matchesEmployee && matchesShift;
+  });
 
   return {
     incomeCents,
@@ -244,6 +308,8 @@ export function selectFinancialReport(
     operatingResultCents: incomeCents - expenseCents,
     paymentCount: payments.length,
     expenseCount: expenses.length,
+    entryCount: vehicleMovements.filter((movement) => movement.kind === "entry").length,
+    exitCount: vehicleMovements.filter((movement) => movement.kind === "payment").length,
     periods,
     employees,
     shifts,

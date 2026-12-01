@@ -17,7 +17,6 @@ import { ParkingBrand } from "@/components/shared/parking-brand";
 import {
   DEMO_ADMIN_PASSWORD,
   DEMO_ADMIN_USERNAME,
-  DEMO_EMPLOYEE_PASSWORD,
 } from "@/constants/demo.constant";
 import { ROUTES } from "@/constants/routes";
 import { useDemoAuth } from "@/features/estacionamiento/auth/demo-auth-provider";
@@ -75,6 +74,14 @@ export function DemoLogin() {
     if (result.status === "account-locked") {
       setErrorMessage(
         "Esta cuenta ya cerró su turno en esta ejecución. Recargá la demo para empezar de nuevo.",
+      );
+      setSubmitting(false);
+      return;
+    }
+
+    if (result.status === "shift-active") {
+      setErrorMessage(
+        "Hay otro turno abierto. Cerralo antes de iniciar el turno de esta cuenta.",
       );
       setSubmitting(false);
       return;
@@ -179,7 +186,7 @@ export function DemoLogin() {
               <CardContent className="px-0">
                 <form className="grid gap-5" onSubmit={handleSubmit}>
                   <div className="grid gap-2">
-                    <Label htmlFor="demo-username">Identificación</Label>
+                    <Label htmlFor="demo-username">Usuario</Label>
                     <Input
                       autoComplete="username"
                       className="min-h-12 rounded-xl px-4"
@@ -188,7 +195,7 @@ export function DemoLogin() {
                       onChange={(event) =>
                         updateCredentials("username", event.currentTarget.value)
                       }
-                      placeholder="Nombre de empleado o admin"
+                      placeholder="Ingresá tu usuario"
                       aria-describedby="demo-login-error"
                       aria-invalid={Boolean(errorMessage)}
                       required
@@ -196,7 +203,7 @@ export function DemoLogin() {
                     />
                   </div>
                   <div className="grid gap-2">
-                    <Label htmlFor="demo-password">Credencial de demo</Label>
+                    <Label htmlFor="demo-password">Contraseña</Label>
                     <Input
                       autoComplete="current-password"
                       className="min-h-12 rounded-xl px-4"
@@ -253,15 +260,13 @@ export function DemoLogin() {
                         </span>
                       </p>
                       <p className="text-xs leading-5 text-muted-foreground">
-                        Empleado activo: nombre registrado /{" "}
-                        <span className="font-semibold text-foreground">
-                          {DEMO_EMPLOYEE_PASSWORD}
-                        </span>
+                        Cuenta de empleado para probar: {" "}
+                        <span className="font-semibold text-foreground">ana / ana12345</span>
                       </p>
                       <p className="mt-2 text-xs leading-5 text-muted-foreground">
-                        {activeEmployeeNames.length
-                          ? activeEmployeeNames.join(" · ")
-                          : "No hay empleados activos en esta demo."}
+                        Usuarios habilitados: {activeEmployeeNames.length
+                          ? state.employees.filter((employee) => employee.active).map((employee) => employee.username).join(" · ")
+                          : "no hay empleados activos en esta demo."}
                       </p>
                     </div>
                   </div>

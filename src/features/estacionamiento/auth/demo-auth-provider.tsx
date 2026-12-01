@@ -8,8 +8,11 @@ import {
   useReducer,
 } from "react";
 
+import { DEMO_DEFAULT_OPENING_CASH_CENTS } from "@/constants/demo.constant";
 import { resolveDemoSessionUser } from "./demo-auth";
 import type { DemoEmployee } from "../domain/demo.types";
+import { selectActiveShift } from "../domain/selectors";
+import { useDemoState } from "../demo/demo-provider";
 import type {
   DemoLoginCredentials,
   DemoSessionUser,
@@ -18,6 +21,7 @@ import type {
 type DemoAuthenticationResult =
   | { status: "authenticated"; user: DemoSessionUser }
   | { status: "account-locked" }
+  | { status: "shift-active" }
   | { status: "invalid-credentials" };
 
 interface DemoAuthState {
@@ -69,6 +73,7 @@ function demoAuthReducer(
 export function DemoAuthProvider({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  const { state: demoState, runDemoOperation } = useDemoState();
   const [authState, dispatch] = useReducer(demoAuthReducer, {
     sessionUser: undefined,
     blockedEmployeeIds: [],
@@ -93,12 +98,37 @@ export function DemoAuthProvider({
         if (authState.blockedEmployeeIds.includes(resolvedUser.employeeId)) {
           return { status: "account-locked" };
         }
+
+        const activeShift = selectActiveShift(demoState);
+
+        if (activeShift && activeShift.employeeId !== resolvedUser.employeeId) {
+          return { status: "shift-active" };
+        }
+
+        if (!activeShift) {
+          const shiftLabel = demoState.settings.shiftLabels[0];
+
+          if (!shiftLabel) {
+            return { status: "invalid-credentials" };
+          }
+
+          const shiftResult = runDemoOperation({
+            type: "open-shift",
+            employeeId: resolvedUser.employeeId,
+            label: shiftLabel,
+            openingCashCents: DEMO_DEFAULT_OPENING_CASH_CENTS,
+          });
+
+          if (!shiftResult.success) {
+            return { status: "shift-active" };
+          }
+        }
       }
 
       dispatch({ type: "authenticate", sessionUser: resolvedUser });
       return { status: "authenticated", user: resolvedUser };
     },
-    [authState.blockedEmployeeIds],
+    [authState.blockedEmployeeIds, demoState, runDemoOperation],
   );
 
   const logout = useCallback(() => {

@@ -474,7 +474,7 @@ describe("estado demo del estacionamiento", () => {
     assert.equal(expense.state.expenses.length, 1);
     assert.equal(expense.state.cashAdjustments.length, 0);
     assert.equal(selectCashSummary(expense.state, "shift-current")?.expectedCashCents, 20_000);
-    const employee = applyDemoAction(expense.state, { type: "save-employee", id: "edit-employee-test", occurredAt: "2026-11-09T12:05:00.000-03:00", employeeId: "employee-ana", displayName: "Ana Gómez", active: false });
+    const employee = applyDemoAction(expense.state, { type: "save-employee", id: "edit-employee-test", occurredAt: "2026-11-09T12:05:00.000-03:00", employeeId: "employee-ana", displayName: "Ana Gómez", username: "ana", active: false });
     assert.equal(employee.state.employees.find((item) => item.id === "employee-ana")?.active, false);
     assert.equal(employee.state.shifts.find((item) => item.employeeId === "employee-ana")?.id, "shift-current");
   });
@@ -488,6 +488,40 @@ describe("estado demo del estacionamiento", () => {
     assert.equal(opened.state.shifts.at(-1)?.employeeId, "employee-lucia");
     assert.equal(opened.state.shifts.at(-1)?.label, "Tarde");
     assert.equal(selectCashSummary(opened.state, "shift-next")?.expectedCashCents, 50_000);
+  });
+
+  it("crea cuentas con usuario único, nombre normalizado y contraseña ficticia", () => {
+    const created = applyDemoAction(DEMO_SEED_STATE, {
+      type: "save-employee",
+      id: "employee-new-account",
+      occurredAt: "2026-11-09T12:05:00.000-03:00",
+      displayName: "Empleado de prueba",
+      username: " Nuevo.Operador ",
+      password: "clave-123",
+      active: true,
+    });
+
+    assert.equal(created.success, true);
+    assert.deepEqual(created.state.employees.at(-1), {
+      id: "employee-new-account",
+      displayName: "Empleado de prueba",
+      username: "nuevo.operador",
+      password: "clave-123",
+      active: true,
+    });
+
+    const duplicate = applyDemoAction(DEMO_SEED_STATE, {
+      type: "save-employee",
+      id: "employee-duplicate-account",
+      occurredAt: "2026-11-09T12:05:00.000-03:00",
+      displayName: "Otro operador",
+      username: "ANA",
+      password: "clave-123",
+      active: true,
+    });
+
+    assert.equal(duplicate.success, false);
+    assert.equal(duplicate.state.employees.length, DEMO_SEED_STATE.employees.length);
   });
 
   it("restaura sesiones antiguas con los campos nuevos de administración", () => {
