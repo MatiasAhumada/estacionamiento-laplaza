@@ -1,5 +1,7 @@
 # Maqueta de acceso, terminal y administración
 
+> La [revisión posterior de la terminal](terminal-empleado-revision.md) actualiza sus acciones rápidas, auditoría, unicidad de estadías activas, ciclo de turno e impresión. Sus reglas prevalecen sobre las de esta etapa cuando difieren.
+
 Decisiones del 30/11/2026 para implementar en chats posteriores. Esta revisión acota la terminal y amplía la administración sobre las pantallas ya implementadas.
 
 ## Alcance común
