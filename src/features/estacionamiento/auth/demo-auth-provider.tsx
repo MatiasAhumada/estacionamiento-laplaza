@@ -32,7 +32,8 @@ interface DemoAuthState {
 type DemoAuthAction =
   | { type: "authenticate"; sessionUser: DemoSessionUser }
   | { type: "logout" }
-  | { type: "finish-shift"; employeeId: string };
+  | { type: "finish-shift"; employeeId: string }
+  | { type: "reset" };
 
 interface DemoAuthContextValue {
   isSessionReady: true;
@@ -43,6 +44,7 @@ interface DemoAuthContextValue {
   ) => DemoAuthenticationResult;
   logout: () => void;
   finishShiftAndLogout: (employeeId: string) => void;
+  resetDemoSession: () => void;
 }
 
 const DemoAuthContext = createContext<DemoAuthContextValue | undefined>(
@@ -65,6 +67,10 @@ function demoAuthReducer(
       : [...state.blockedEmployeeIds, action.employeeId];
 
     return { ...state, blockedEmployeeIds, sessionUser: undefined };
+  }
+
+  if (action.type === "reset") {
+    return { sessionUser: undefined, blockedEmployeeIds: [] };
   }
 
   return { ...state, sessionUser: undefined };
@@ -139,6 +145,10 @@ export function DemoAuthProvider({
     dispatch({ type: "finish-shift", employeeId });
   }, []);
 
+  const resetDemoSession = useCallback(() => {
+    dispatch({ type: "reset" });
+  }, []);
+
   const contextValue = useMemo<DemoAuthContextValue>(
     () => ({
       ...authState,
@@ -146,8 +156,9 @@ export function DemoAuthProvider({
       authenticate,
       logout,
       finishShiftAndLogout,
+      resetDemoSession,
     }),
-    [authState, authenticate, finishShiftAndLogout, logout],
+    [authState, authenticate, finishShiftAndLogout, logout, resetDemoSession],
   );
 
   return (

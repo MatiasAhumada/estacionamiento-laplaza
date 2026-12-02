@@ -5,7 +5,7 @@ import { DEMO_SEED_STATE } from "@/constants/demo-fixture.constant";
 import {
   DEMO_ADMIN_PASSWORD,
 } from "@/constants/demo.constant";
-import { parseDemoSession, resolveDemoSessionUser } from "./demo-auth";
+import { resolveDemoSessionUser } from "./demo-auth";
 
 describe("acceso a la demo por rol", () => {
   it("valida el usuario administrador y su destino", () => {
@@ -65,20 +65,5 @@ describe("acceso a la demo por rol", () => {
       ),
       undefined,
     );
-  });
-
-  it("valida sesiones restauradas y descarta datos mal formados", () => {
-    assert.deepEqual(
-      parseDemoSession('{"role":"admin","name":"Administración"}'),
-      {
-        role: "admin",
-        name: "Administración",
-      },
-    );
-    assert.equal(
-      parseDemoSession('{"role":"empleado","name":"Empleado"}'),
-      undefined,
-    );
-    assert.equal(parseDemoSession("no es json"), undefined);
   });
 });

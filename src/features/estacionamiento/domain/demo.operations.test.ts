@@ -2,13 +2,11 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { DEMO_SEED_STATE } from "@/constants/demo-fixture.constant";
-import { DEMO_STORAGE_VERSION } from "@/constants/demo.constant";
 import { applyDemoAction } from "./demo.operations";
 import { normalizePlateFragment } from "./plate";
 import { selectActiveStaySummaries, selectActiveStays, selectCashSummary, selectDailyRevenue, selectMatchingActiveStays, selectOccupancy } from "./selectors";
 import { selectMovementRecords } from "./reporting";
 import { calculateStayPrice } from "./tariff";
-import { parseDemoState } from "../demo/demo-storage";
 import { entrySchema } from "../validation/entry.schema";
 import { staySearchSchema } from "../validation/stay-search.schema";
 import { receivedCashSchema } from "../validation/payment.schema";
@@ -222,7 +220,7 @@ describe("estado demo del estacionamiento", () => {
     assert.equal(result.state.invoiceRequests.some((request) => request.stayId === "stay-active-001"), false);
   });
 
-  it("bloquea efectivo insuficiente, caja cerrada y storage inválido o de otra versión", () => {
+  it("bloquea efectivo insuficiente y operaciones sobre una caja cerrada", () => {
     const invalidPayment = applyDemoAction(DEMO_SEED_STATE, {
       type: "confirm-payment-and-exit",
       id: "payment-insufficient",
@@ -266,28 +264,6 @@ describe("estado demo del estacionamiento", () => {
     assert.equal(rejectedClosedShiftPayment.success, false);
     assert.equal(rejectedClosedShiftPayment.state.payments.length, DEMO_SEED_STATE.payments.length);
 
-    assert.deepEqual(parseDemoState("{"), { status: "corrupt" });
-    assert.deepEqual(parseDemoState(JSON.stringify({
-      version: DEMO_STORAGE_VERSION + 1,
-      savedAt: "2026-11-09T11:00:00.000-03:00",
-      state: DEMO_SEED_STATE,
-    })), { status: "outdated" });
-
-    const duplicateTicketState = {
-      ...DEMO_SEED_STATE,
-      stays: DEMO_SEED_STATE.stays.map((stay) => {
-        if (stay.id === "stay-active-002") {
-          return { ...stay, ticketNumber: 3 };
-        }
-
-        return stay;
-      }),
-    };
-    assert.deepEqual(parseDemoState(JSON.stringify({
-      version: DEMO_STORAGE_VERSION,
-      savedAt: "2026-11-09T11:00:00.000-03:00",
-      state: duplicateTicketState,
-    })), { status: "corrupt" });
   });
 
   it("registra arqueo, ajustes y cierre sin mezclar métodos electrónicos con efectivo", () => {
@@ -524,15 +500,4 @@ describe("estado demo del estacionamiento", () => {
     assert.equal(duplicate.state.employees.length, DEMO_SEED_STATE.employees.length);
   });
 
-  it("restaura sesiones antiguas con los campos nuevos de administración", () => {
-    const legacyState = { ...DEMO_SEED_STATE, expenses: undefined, audits: undefined, stays: DEMO_SEED_STATE.stays.map((stay) => ({ ...stay, positionId: `LEGACY-${stay.ticketNumber}` })), settings: { capacity: 80, connectionScenario: "online" } };
-    const loaded = parseDemoState(JSON.stringify({ version: DEMO_STORAGE_VERSION, savedAt: "2026-11-09T12:00:00.000-03:00", state: legacyState }));
-    assert.equal(loaded.status, "restored");
-    if (loaded.status === "restored") {
-      assert.deepEqual(loaded.state.expenses, []);
-      assert.deepEqual(loaded.state.audits, []);
-      assert.equal(loaded.state.settings.capacity, 30);
-      assert.equal(loaded.state.stays[2]?.positionId, "LEGACY-3");
-    }
-  });
 });

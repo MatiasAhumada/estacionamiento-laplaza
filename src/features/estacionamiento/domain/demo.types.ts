@@ -171,19 +171,6 @@ export interface DemoState {
   notice?: string;
 }
 
-export type DemoStateEnvelope = {
-  version: number;
-  savedAt: string;
-  state: DemoState;
-};
-
-export type DemoStorageLoadResult =
-  | { status: "restored"; state: DemoState }
-  | { status: "empty" }
-  | { status: "corrupt" }
-  | { status: "outdated" }
-  | { status: "unavailable" };
-
 export type DemoOperationResult =
   | { success: true; state: DemoState }
   | { success: false; state: DemoState; message: string };
@@ -213,7 +200,6 @@ export type DemoPaymentConfirmationInput = Omit<
 export interface DemoContextValue {
   state: DemoState;
   isHydrated: boolean;
-  storageStatus: DemoStorageLoadResult["status"];
   runDemoOperation: (action: DemoOperationInput) => DemoOperationResult;
   registerStayEntry: (category: DemoStayCategory, plateFragment: string) => DemoOperationResult;
   confirmStayPayment: (payment: DemoPaymentConfirmationInput) => DemoOperationResult;

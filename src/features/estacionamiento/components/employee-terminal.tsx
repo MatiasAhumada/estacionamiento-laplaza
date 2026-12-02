@@ -221,7 +221,7 @@ function isEditableTarget(target: EventTarget | null): boolean {
 }
 
 export function EmployeeTerminal() {
-  const { state, registerStayEntry, confirmStayPayment, runDemoOperation, storageStatus } = useDemoState();
+  const { state, registerStayEntry, confirmStayPayment, runDemoOperation } = useDemoState();
   const terminalActionsRef = useRef<HTMLElement>(null);
   const entrySubmittingRef = useRef(false);
   const paymentSubmittingRef = useRef(false);
@@ -673,9 +673,6 @@ export function EmployeeTerminal() {
                 />
                 <p className="text-xs leading-5 text-muted-foreground" id="plate-fragment-help">Podés ingresar una parte de la patente. No hace falta escribirla completa.</p>
                 {entryError && <p className="text-sm text-destructive" role="alert">{entryError}</p>}
-                {storageStatus === "unavailable" && (
-                  <p className="text-sm text-destructive" role="status">El almacenamiento de esta sesión no está disponible. Los cambios pueden perderse al recargar.</p>
-                )}
               </div>
               <DialogFooter>
                 <Button className="min-h-11 rounded-xl" disabled={isEntrySubmitting} type="submit" variant="action">Registrar ingreso</Button>

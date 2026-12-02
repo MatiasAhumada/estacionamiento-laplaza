@@ -12,13 +12,16 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useDemoState } from "@/features/estacionamiento/demo/demo-provider";
+import { useDemoAuth } from "@/features/estacionamiento/auth/demo-auth-provider";
 
 export function DemoResetControl() {
   const { resetDemo } = useDemoState();
+  const { resetDemoSession } = useDemoAuth();
   const [isOpen, setIsOpen] = useState(false);
 
   function resetSession(): void {
     resetDemo();
+    resetDemoSession();
     setIsOpen(false);
   }
 

@@ -146,7 +146,7 @@ function ComparisonList({
 }
 
 export function RevenueReports() {
-  const { state, isHydrated, storageStatus } = useDemoState();
+  const { state, isHydrated } = useDemoState();
   const [period, setPeriod] = useState<DemoReportPeriod>("monthly");
   const [customRange, setCustomRange] = useState<DemoDateRange>({ from: "", to: "" });
   const [employeeId, setEmployeeId] = useState("all");
@@ -163,7 +163,6 @@ export function RevenueReports() {
   const selectedEmployee = state.employees.find((employee) => employee.id === employeeId);
   const availableShifts = state.shifts.filter((shift) => !selectedEmployee || shift.employeeId === selectedEmployee.id);
   const activeRecords = (report?.paymentCount ?? 0) + (report?.expenseCount ?? 0);
-  const hasStorageError = storageStatus === "unavailable" || storageStatus === "corrupt";
 
   function updatePeriod(value: string) {
     const selectedPeriod = reportPeriods.find((candidate) => candidate.value === value);
@@ -239,10 +238,6 @@ export function RevenueReports() {
         <p className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive" role="alert">
           {rangeValidation.error.issues[0]?.message ?? "Revisá el rango de fechas."}
         </p>
-      ) : null}
-
-      {hasStorageError ? (
-        <p className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive" role="alert">No se pudo leer el estado de la demo. Restablecé la sesión e intentá nuevamente.</p>
       ) : null}
 
       {!isHydrated ? (

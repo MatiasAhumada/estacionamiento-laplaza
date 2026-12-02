@@ -90,7 +90,6 @@ export function DemoProvider({
     () => ({
       state,
       isHydrated: true,
-      storageStatus: "empty",
       runDemoOperation,
       registerStayEntry,
       confirmStayPayment,
