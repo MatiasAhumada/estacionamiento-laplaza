@@ -157,7 +157,7 @@ export function CashReceipt({
   );
 }
 
-export function CashRegister() {
+export function CashRegister({ compact = false }: Readonly<{ compact?: boolean }>) {
   const { state, isHydrated, runDemoOperation } = useDemoState();
   const { finishShiftAndLogout } = useDemoAuth();
   const [isCloseOpen, setIsCloseOpen] = useState(false);
@@ -298,7 +298,12 @@ export function CashRegister() {
 
   return (
     <>
-      <Card className="no-print overflow-hidden border-primary/10 shadow-sm">
+      {compact ? (
+        <Button className="min-h-11 w-full rounded-xl px-2 text-xs" disabled={!activeShift} onClick={() => { setErrorMessage(""); setIsCloseOpen(true); }} type="button" variant="action">
+          {activeShift ? "Cerrar turno" : "Turno cerrado"}
+        </Button>
+      ) : null}
+      <Card className={`no-print overflow-hidden border-primary/10 shadow-sm ${compact ? "hidden" : ""}`}>
         <CardHeader className="gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-2">
             <p className="text-xs font-bold tracking-[0.14em] text-secondary uppercase">
@@ -404,7 +409,7 @@ export function CashRegister() {
         </CardContent>
       </Card>
 
-      {activeShift ? (
+      {activeShift && !compact ? (
         <section
           aria-label="Ajustes de efectivo del turno"
           className="no-print mt-4 rounded-2xl border border-border bg-card p-4 sm:p-5"
@@ -494,7 +499,7 @@ export function CashRegister() {
         </DialogContent>
       </Dialog>
 
-      <Dialog onOpenChange={setIsAdjustmentOpen} open={isAdjustmentOpen}>
+      {!compact ? <Dialog onOpenChange={setIsAdjustmentOpen} open={isAdjustmentOpen}>
         <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle className="font-display text-xl text-primary">
@@ -565,7 +570,7 @@ export function CashRegister() {
             </DialogFooter>
           </form>
         </DialogContent>
-      </Dialog>
+      </Dialog> : null}
     </>
   );
 }

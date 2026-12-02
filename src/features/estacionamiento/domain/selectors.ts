@@ -109,6 +109,16 @@ export function selectMatchingActiveStays(state: DemoState, plateFragment: strin
   );
 }
 
+export function selectExactActiveStay(state: DemoState, plateFragment: string): DemoStay | undefined {
+  const normalizedFragment = normalizePlateFragment(plateFragment);
+
+  if (!normalizedFragment || !isValidPlateFragment(normalizedFragment)) {
+    return undefined;
+  }
+
+  return selectActiveStays(state).find((stay) => stay.plateFragment === normalizedFragment);
+}
+
 export function selectClosedStays(state: DemoState): DemoStay[] {
   return state.stays.filter((stay) => stay.status === "closed");
 }

@@ -319,6 +319,16 @@
   }
 }
 
+.employee-audit-print {
+  display: none !important;
+}
+
+@media print {
+  .employee-audit-print {
+    display: block !important;
+  }
+}
+
 .font-display {
   font-family: var(--font-display), sans-serif;
 }

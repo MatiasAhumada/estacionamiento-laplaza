@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { z } from "zod";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { Wifi01Icon, WifiOff01Icon } from "@hugeicons/core-free-icons";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -15,9 +16,9 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { EntryTicket } from "@/features/estacionamiento/components/entry-ticket";
-import { EmployeeAuditDialog } from "@/features/estacionamiento/components/employee-audit-dialog";
+import { EmployeeAuditAction } from "@/features/estacionamiento/components/employee-audit-action";
+import { CashRegister } from "@/features/estacionamiento/components/cash-register";
 import {
   Dialog,
   DialogContent,
@@ -30,9 +31,7 @@ import { DEMO_CURRENCY, DEMO_LOCALE } from "@/constants/demo.constant";
 import { DEMO_STAY_CATEGORIES } from "@/features/estacionamiento/domain/demo.types";
 import type {
   DemoEmployee,
-  DemoMovement,
   DemoPaymentMethod,
-  DemoStay,
   DemoStayCategory,
   DemoTariff,
 } from "@/features/estacionamiento/domain/demo.types";
@@ -44,7 +43,7 @@ import type { DemoStayPrice } from "@/features/estacionamiento/domain/tariff";
 import {
   selectActiveShift,
   selectEmployee,
-  selectMatchingActiveStays,
+  selectExactActiveStay,
   selectOccupancy,
 } from "@/features/estacionamiento/domain/selectors";
 import { useDemoState } from "@/features/estacionamiento/demo/demo-provider";
@@ -66,55 +65,6 @@ const PAYMENT_METHODS: { label: string; value: DemoPaymentMethod }[] = [
 
 type TerminalDialog = "entry" | "payment" | "ticket" | undefined;
 
-function getConnectionLabel(scenario: "online" | "offline" | "syncing"): string {
-  if (scenario === "online") {
-    return "Conectado · demo";
-  }
-
-  if (scenario === "syncing") {
-    return "Sincronización simulada";
-  }
-
-  return "Sin conexión simulada";
-}
-
-function getConnectionIndicatorClass(scenario: "online" | "offline" | "syncing"): string {
-  if (scenario === "online") {
-    return "bg-secondary";
-  }
-
-  if (scenario === "syncing") {
-    return "bg-warning";
-  }
-
-  return "bg-destructive";
-}
-
-function getMovementAmountLabel(amountCents: number | undefined): string {
-  if (amountCents || amountCents === 0) {
-    return formatCurrency(amountCents);
-  }
-
-  return "—";
-}
-
-function getMovementDetail(
-  movement: { stayId?: string; occurredAt: string },
-  stateStays: DemoStay[],
-): string {
-  if (!movement.stayId) {
-    return formatTime(movement.occurredAt);
-  }
-
-  const stay = stateStays.find((candidate) => candidate.id === movement.stayId);
-
-  if (!stay) {
-    return formatTime(movement.occurredAt);
-  }
-
-  return `${formatTime(movement.occurredAt)} · Ticket #${stay.ticketNumber}`;
-}
-
 function getSelectionVariant(selected: boolean): "brand" | "outline" {
   if (selected) {
     return "brand";
@@ -122,7 +72,6 @@ function getSelectionVariant(selected: boolean): "brand" | "outline" {
 
   return "outline";
 }
-
 function formatCurrency(amountCents: number): string {
   const parts = new Intl.NumberFormat(DEMO_LOCALE, {
     style: "currency",
@@ -184,34 +133,6 @@ function formatElapsed(enteredAt: string, now: number): string {
   return `${hours} h ${String(minutes).padStart(2, "0")} min`;
 }
 
-function getMovementLabel(kind: DemoMovement["kind"]): string {
-  if (kind === "entry") {
-    return "Ingreso registrado";
-  }
-
-  if (kind === "payment") {
-    return "Cobro y egreso";
-  }
-
-  if (kind === "cash-adjustment") {
-    return "Ajuste de caja";
-  }
-
-  if (kind === "cash-count") {
-    return "Arqueo de caja";
-  }
-
-  if (kind === "expense") {
-    return "Gasto registrado";
-  }
-
-  if (kind === "audit") {
-    return "Auditoría de playa";
-  }
-
-  return "Cierre de turno";
-}
-
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) {
     return false;
@@ -221,7 +142,7 @@ function isEditableTarget(target: EventTarget | null): boolean {
 }
 
 export function EmployeeTerminal() {
-  const { state, registerStayEntry, confirmStayPayment, runDemoOperation } = useDemoState();
+  const { state, registerStayEntry, confirmStayPayment } = useDemoState();
   const terminalActionsRef = useRef<HTMLElement>(null);
   const entrySubmittingRef = useRef(false);
   const paymentSubmittingRef = useRef(false);
@@ -232,18 +153,13 @@ export function EmployeeTerminal() {
   const [entryError, setEntryError] = useState("");
   const [isEntrySubmitting, setIsEntrySubmitting] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedStayId, setSelectedStayId] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<DemoPaymentMethod>("efectivo");
   const [receivedAmount, setReceivedAmount] = useState("");
   const [requestInvoice, setRequestInvoice] = useState(false);
   const [paymentError, setPaymentError] = useState("");
   const [isPaymentSubmitting, setIsPaymentSubmitting] = useState(false);
   const [now, setNow] = useState(0);
-  const [newShiftEmployeeId, setNewShiftEmployeeId] = useState(state.employees.find((item) => item.active)?.id ?? "");
-  const [newShiftLabel, setNewShiftLabel] = useState(state.settings.shiftLabels[0] ?? "");
-  const [openingCash, setOpeningCash] = useState("0");
-  const [shiftError, setShiftError] = useState("");
-  const selectedShiftLabel = state.settings.shiftLabels.includes(newShiftLabel) ? newShiftLabel : state.settings.shiftLabels[0] ?? "";
+  const [isConnected, setIsConnected] = useState(true);
 
   const activeShift = selectActiveShift(state);
   let employee: DemoEmployee | undefined;
@@ -253,11 +169,12 @@ export function EmployeeTerminal() {
   }
 
   const occupancy = selectOccupancy(state);
-  const activeStays = selectMatchingActiveStays(state, searchQuery);
   const parsedSearchQuery = staySearchSchema.safeParse(searchQuery);
   const parsedReceivedCash = receivedCashSchema.safeParse(receivedAmount);
   const ticketStay = state.stays.find((stay) => stay.id === ticketStayId);
-  const selectedStay = activeStays.find((stay) => stay.id === selectedStayId);
+  const selectedStay = parsedSearchQuery.success
+    ? selectExactActiveStay(state, parsedSearchQuery.data)
+    : undefined;
   let selectedTariff: DemoTariff | undefined;
   let selectedPrice: DemoStayPrice | null | undefined;
 
@@ -340,7 +257,6 @@ export function EmployeeTerminal() {
     setIsEntrySubmitting(false);
     entrySubmittingRef.current = false;
     setSearchQuery("");
-    setSelectedStayId("");
     setPaymentMethod("efectivo");
     setReceivedAmount("");
     setRequestInvoice(false);
@@ -442,207 +358,104 @@ export function EmployeeTerminal() {
     resetDialog();
   }
 
-  function openShift(event: FormEvent<HTMLFormElement>): void {
-    event.preventDefault();
-    const parsed = z.coerce.number().finite().nonnegative().safeParse(openingCash);
-    if (!parsed.success) { setShiftError("Ingresá un fondo inicial válido."); return; }
-    const result = runDemoOperation({ type: "open-shift", employeeId: newShiftEmployeeId, label: selectedShiftLabel, openingCashCents: Math.round(parsed.data * 100) });
-    if (!result.success) { setShiftError(result.message); return; }
-    setShiftError("");
-  }
+  useEffect(() => {
+    function updateConnectionStatus(): void {
+      setIsConnected(navigator.onLine);
+    }
 
-  let currentMovements: DemoMovement[] = [];
+    updateConnectionStatus();
+    window.addEventListener("online", updateConnectionStatus);
+    window.addEventListener("offline", updateConnectionStatus);
 
-  if (activeShift) {
-    currentMovements = state.movements
-        .filter((movement) => movement.shiftId === activeShift.id)
-        .toReversed()
-        .slice(0, 5)
-  }
+    return () => {
+      window.removeEventListener("online", updateConnectionStatus);
+      window.removeEventListener("offline", updateConnectionStatus);
+    };
+  }, []);
 
   return (
-    <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-4 py-5 sm:gap-6 sm:px-6 sm:py-8 lg:px-8">
-      <section className="grid gap-5 rounded-3xl bg-primary p-5 text-primary-foreground shadow-sm sm:p-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:p-9">
-        <div className="max-w-2xl">
-          <p className="mb-3 flex items-center gap-2 text-xs font-semibold tracking-wide text-sky-100 sm:text-sm">
-            <span aria-hidden="true" className="size-2 rounded-full bg-secondary" />
-            Terminal de atención · Simulación
-          </p>
-          <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">
+    <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-4 py-4 sm:gap-6 sm:px-6 sm:py-6 lg:px-8 lg:py-7">
+      <header className="grid gap-4 rounded-3xl bg-gradient-to-br from-primary via-primary to-secondary p-5 text-primary-foreground shadow-sm sm:p-7 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold tracking-[0.14em] text-sky-100 uppercase">Estacionamiento La Plaza · Terminal</p>
+          <h1 className="font-display mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
             {employee && `Buen día, ${employee.displayName.split(" ")[0]}.`}
             {!employee && "Turno sin actividad."}
           </h1>
-          <p className="mt-2 max-w-xl text-sm leading-6 text-sky-100 sm:mt-3 sm:text-base">
-            Registrá ingresos y cobros del turno desde una sola pantalla.
-          </p>
-          <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
-            <Button asChild className="border-white/30 bg-white/10 text-white hover:bg-white/20" variant="outline"><a href="#caja-turno">Caja y arqueo ↓</a></Button>
-            <EmployeeAuditDialog />
+          <p className="mt-1 text-sm text-sky-100">Ingreso, cobro y egreso en un solo lugar.</p>
+        </div>
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-start lg:justify-end">
+          <div className="flex min-h-12 items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-3" aria-label={isConnected ? "Con conexión según el navegador" : "Sin conexión según el navegador"}>
+            <HugeiconsIcon aria-hidden="true" icon={isConnected ? Wifi01Icon : WifiOff01Icon} size={19} strokeWidth={2} />
+            <span className="text-sm font-semibold">{isConnected ? "Con conexión" : "Sin conexión"}</span>
+          </div>
+          <div className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-white/15 bg-white/10 px-3">
+            <span className="grid gap-0.5">
+              <span className="text-sm font-semibold">{activeShift ? `${activeShift.label ?? "Turno"} abierto` : "Turno cerrado"}</span>
+              <span className="text-xs text-sky-100">{activeShift ? `Desde ${formatTime(activeShift.openedAt)}` : "Ingresá para abrir tu turno"}</span>
+            </span>
+            <span className="font-mono text-sm tabular-nums text-sky-100">{formatLiveClock(now)}</span>
+          </div>
+          <div className="col-span-2 flex min-h-11 items-center justify-between rounded-xl border border-white/15 bg-white/10 px-3 sm:min-w-44">
+            <span className="text-sm text-sky-100">Vehículos en playa</span>
+            <strong className="font-display text-xl tabular-nums">{occupancy.active}</strong>
           </div>
         </div>
-        <div className="flex min-w-0 items-center justify-between gap-4 rounded-2xl border border-white/15 bg-white/10 px-4 py-3 sm:min-w-64 sm:justify-start">
-          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-action font-display text-lg font-bold text-action-foreground">
-            {activeShift && "01"}
-            {!activeShift && "—"}
-          </span>
-          <span className="grid gap-1">
-            <span className="text-sm font-semibold">{activeShift && `${activeShift.label ?? "Turno"} abierto`}{!activeShift && "Turno cerrado"}</span>
-            <span className="text-xs text-sky-100">
-              {activeShift && `Desde las ${formatTime(activeShift.openedAt)}`}
-              {!activeShift && "Las acciones están deshabilitadas"}
-            </span>
-          </span>
-          <span className="ml-auto whitespace-nowrap font-mono text-sm tabular-nums text-sky-100">
-            {formatLiveClock(now)}
-          </span>
-        </div>
-      </section>
+      </header>
 
-      {!isShiftOpen && (
-        <form className="grid gap-4 rounded-2xl border border-warning/50 bg-warning/20 p-4 md:grid-cols-[1fr_1fr_1fr_auto] md:items-end" onSubmit={openShift}>
-          <div className="space-y-2"><Label htmlFor="new-shift-employee">Empleado del nuevo turno</Label><Select onValueChange={setNewShiftEmployeeId} value={newShiftEmployeeId}><SelectTrigger className="w-full bg-white" id="new-shift-employee"><SelectValue placeholder="Seleccionar empleado" /></SelectTrigger><SelectContent>{state.employees.filter((item) => item.active).map((item) => <SelectItem key={item.id} value={item.id}>{item.displayName}</SelectItem>)}</SelectContent></Select></div>
-          <div className="space-y-2"><Label htmlFor="new-shift-label">Nombre del turno</Label><Select onValueChange={setNewShiftLabel} value={selectedShiftLabel}><SelectTrigger className="w-full bg-white" id="new-shift-label"><SelectValue placeholder="Seleccionar turno" /></SelectTrigger><SelectContent>{state.settings.shiftLabels.map((label) => <SelectItem key={label} value={label}>{label}</SelectItem>)}</SelectContent></Select></div>
-          <div className="space-y-2"><Label htmlFor="new-shift-cash">Fondo inicial (ARS)</Label><Input id="new-shift-cash" min={0} onChange={(event) => setOpeningCash(event.target.value)} step="0.01" type="number" value={openingCash} /></div>
-          <Button variant="action" type="submit">Abrir turno</Button>
-          {shiftError ? <p className="text-sm text-destructive md:col-span-4" role="alert">{shiftError}</p> : null}
-        </form>
-      )}
+      {state.notice ? <p className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive" role="alert">{state.notice}</p> : null}
 
-      {state.notice && (
-        <div className="rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive" role="alert">
-          {state.notice}
-        </div>
-      )}
-
-      <section aria-labelledby="actions-title" className="grid gap-4" ref={terminalActionsRef} tabIndex={-1}>
+      <section aria-labelledby="actions-title" className="grid gap-3" ref={terminalActionsRef} tabIndex={-1}>
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
-            <p className="text-xs font-bold tracking-[0.16em] text-secondary uppercase">Acciones de atención</p>
-            <h2 className="font-display mt-1 text-xl font-bold tracking-tight text-primary sm:text-2xl" id="actions-title">
-              ¿Qué necesitás hacer?
-            </h2>
+            <p className="text-xs font-bold tracking-[0.16em] text-secondary uppercase">Acciones rápidas</p>
+            <h2 className="font-display mt-1 text-xl font-bold tracking-tight text-primary sm:text-2xl" id="actions-title">¿Qué necesitás hacer?</h2>
           </div>
-          <p className="hidden text-xs text-muted-foreground sm:block">También podés usar F1–F4</p>
+          <p className="hidden text-xs text-muted-foreground lg:block">Atajos de teclado F1–F4</p>
         </div>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
           {DEMO_STAY_CATEGORIES.map((category) => {
             const details = CATEGORY_DETAILS[category];
 
             return (
-              <Card className="min-w-0 gap-3 rounded-2xl border-border/80 py-4 shadow-sm sm:gap-4 sm:py-5" key={category}>
-                <CardHeader className="grid-cols-[auto_1fr] items-center gap-3 px-4 sm:px-5">
-                  <span className="font-display grid size-10 place-items-center rounded-xl bg-muted text-xs font-bold text-primary sm:size-12 sm:text-sm">
-                    {details.shortcut}
-                  </span>
+              <Card className="min-w-0 gap-3 rounded-2xl border-border/80 bg-gradient-to-br from-white to-accent/35 py-4 shadow-sm sm:py-5" key={category}>
+                <CardHeader className="grid-cols-[auto_1fr] items-center gap-3 px-4">
+                  <span className="font-display grid size-10 place-items-center rounded-xl bg-muted text-xs font-bold text-primary">{details.shortcut}</span>
                   <div className="min-w-0 grid gap-1">
-                    <CardTitle className="truncate text-sm sm:text-base">{details.label}</CardTitle>
-                    <CardDescription className="text-xs">Nuevo ingreso</CardDescription>
+                    <CardTitle className="truncate text-sm">{details.label}</CardTitle>
+                    <CardDescription className="text-xs">Nuevo vehículo</CardDescription>
                   </div>
                 </CardHeader>
-                <CardContent className="px-4 sm:px-5">
-                  <Button
-                    className="min-h-11 w-full rounded-xl px-2 text-xs sm:text-sm"
-                    disabled={!isShiftOpen}
-                    onClick={() => openEntry(category)}
-                    variant="outline"
-                  >
-                    Registrar ingreso
-                  </Button>
+                <CardContent className="px-4">
+                  <Button className="min-h-11 w-full rounded-xl px-2 text-xs" disabled={!isShiftOpen} onClick={() => openEntry(category)} variant="outline">Ingresar</Button>
                 </CardContent>
               </Card>
             );
           })}
-          <Card className="col-span-2 gap-3 rounded-2xl border-primary/15 bg-primary py-4 text-primary-foreground shadow-sm sm:gap-4 sm:py-5 lg:col-span-1">
-            <CardHeader className="grid-cols-[auto_1fr] items-center gap-3 px-4 sm:px-5">
-              <span className="font-display grid size-10 place-items-center rounded-xl bg-action text-xs font-bold text-action-foreground sm:size-12 sm:text-sm">F4</span>
-              <div className="grid gap-1">
-                <CardTitle className="text-base text-primary-foreground">Cobrar</CardTitle>
-                <CardDescription className="text-xs text-sky-100">Buscar estadía activa</CardDescription>
-              </div>
+          <Card className="min-w-0 gap-3 rounded-2xl border-primary/15 bg-gradient-to-br from-primary to-secondary py-4 text-primary-foreground shadow-sm sm:py-5">
+            <CardHeader className="grid-cols-[auto_1fr] items-center gap-3 px-4">
+              <span className="font-display grid size-10 place-items-center rounded-xl bg-action text-xs font-bold text-action-foreground">F4</span>
+              <div className="min-w-0 grid gap-1"><CardTitle className="text-sm text-primary-foreground">Cobrar</CardTitle><CardDescription className="text-xs text-sky-100">Salida del vehículo</CardDescription></div>
             </CardHeader>
-            <CardContent className="px-4 sm:px-5">
-              <Button
-                className="min-h-11 w-full rounded-xl"
-                disabled={!isShiftOpen}
-                onClick={openPayment}
-                variant="action"
-              >
-                Buscar y cobrar
-              </Button>
-            </CardContent>
+            <CardContent className="px-4"><Button className="min-h-11 w-full rounded-xl px-2 text-xs" disabled={!isShiftOpen} onClick={openPayment} variant="action">Cobrar y dar salida</Button></CardContent>
+          </Card>
+          <Card className="min-w-0 gap-3 rounded-2xl border-border/80 bg-white py-4 shadow-sm sm:py-5">
+            <CardHeader className="grid-cols-[auto_1fr] items-center gap-3 px-4">
+              <span aria-hidden="true" className="font-display grid size-10 place-items-center rounded-xl bg-warning/30 text-xs font-bold text-primary">80</span>
+              <div className="min-w-0 grid gap-1"><CardTitle className="truncate text-sm">Auditoría</CardTitle><CardDescription className="text-xs">Imprimir activos</CardDescription></div>
+            </CardHeader>
+            <CardContent className="px-4"><EmployeeAuditAction /></CardContent>
+          </Card>
+          <Card className="min-w-0 gap-3 rounded-2xl border-border/80 bg-gradient-to-br from-white to-warning/25 py-4 shadow-sm sm:py-5">
+            <CardHeader className="grid-cols-[auto_1fr] items-center gap-3 px-4">
+              <span aria-hidden="true" className="font-display grid size-10 place-items-center rounded-xl bg-warning/40 text-xs font-bold text-primary">$</span>
+              <div className="min-w-0 grid gap-1"><CardTitle className="truncate text-sm">Cierre de caja</CardTitle><CardDescription className="text-xs">Arqueo a ciegas</CardDescription></div>
+            </CardHeader>
+            <CardContent className="px-4"><CashRegister compact /></CardContent>
           </Card>
         </div>
       </section>
-
-      <section aria-label="Resumen del turno" className="grid gap-3 sm:grid-cols-2">
-        <Card className="gap-2 rounded-2xl py-4 shadow-sm" size="sm">
-          <CardContent className="flex items-end justify-between px-4">
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">En playa</p>
-              <p className="font-display mt-1 text-2xl font-bold tabular-nums text-primary">{occupancy.active}</p>
-            </div>
-            <p className="pb-1 text-xs text-muted-foreground">de {occupancy.capacity} vehículos de referencia</p>
-          </CardContent>
-        </Card>
-        <Card className="gap-2 rounded-2xl py-4 shadow-sm" size="sm">
-          <CardContent className="flex items-center justify-between px-4">
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">Estado de conexión</p>
-              <p className="mt-1 text-sm font-semibold text-primary">{getConnectionLabel(state.settings.connectionScenario)}</p>
-            </div>
-            <span aria-hidden="true" className={`size-2.5 rounded-full ${getConnectionIndicatorClass(state.settings.connectionScenario)}`} />
-            <span className="sr-only">Estado ilustrativo, no refleja conectividad real</span>
-          </CardContent>
-        </Card>
-      </section>
-
-      <Card className="gap-0 rounded-2xl py-0 shadow-sm">
-        <CardHeader className="px-5 py-4 sm:px-6">
-          <CardTitle className="font-display text-base font-bold text-primary">Movimientos recientes</CardTitle>
-          <CardDescription>Actividad de este turno</CardDescription>
-        </CardHeader>
-        <CardContent className="px-5 pb-4 sm:px-6">
-          {currentMovements.length > 0 && (
-            <ul className="divide-y divide-border">
-              {currentMovements.map((movement) => (
-                <li className="flex min-w-0 items-center justify-between gap-3 py-3 first:pt-0 last:pb-0" key={movement.id}>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-foreground">{getMovementLabel(movement.kind)}</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      {getMovementDetail(movement, state.stays)}
-                    </p>
-                  </div>
-                  <span className="shrink-0 text-xs font-medium tabular-nums text-muted-foreground">
-                    {getMovementAmountLabel(movement.amountCents)}
-                  </span>
-                  {movement.kind === "entry" && movement.stayId && (
-                    <Button
-                      aria-label={`Ver comprobante del ticket ${state.stays.find((stay) => stay.id === movement.stayId)?.ticketNumber ?? "de ingreso"}`}
-                      className="min-h-11 shrink-0 rounded-xl px-3 text-xs"
-                      onClick={() => openTicket(movement.stayId ?? "")}
-                      type="button"
-                      variant="outline"
-                    >
-                      Ver ticket
-                    </Button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-          {currentMovements.length === 0 && (
-            <div className="rounded-xl border border-dashed border-border px-4 py-6 text-center">
-              <p className="text-sm font-medium text-primary">Todavía no hay movimientos</p>
-              <p className="mt-1 text-xs text-muted-foreground">Los ingresos y cobros de este turno van a aparecer acá.</p>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      <p className="mt-auto border-t border-border pt-4 text-xs leading-5 text-muted-foreground">
-        La Plaza es una simulación visual. No asigna cocheras ni controla dispositivos físicos.
-      </p>
-
+      <p className="mt-auto border-t border-border pt-3 text-xs leading-5 text-muted-foreground">La conexión indica el estado reportado por el navegador. Esta demostración no controla cocheras ni dispositivos físicos.</p>
       <Dialog onOpenChange={(open) => { if (!open) { resetDialog(); } }} open={Boolean(dialog)}>
         <DialogContent className="max-h-[min(90dvh,48rem)] overflow-y-auto rounded-3xl p-5 sm:p-6" onCloseAutoFocus={(event) => {
           event.preventDefault();
@@ -683,10 +496,10 @@ export function EmployeeTerminal() {
             <form className="grid gap-5" onSubmit={confirmPayment}>
               <DialogHeader>
                 <DialogTitle className="font-display text-xl font-bold text-primary">Buscar estadía para cobrar</DialogTitle>
-                <DialogDescription>Ingresá una parte de la patente y elegí explícitamente la estadía.</DialogDescription>
+                <DialogDescription>Ingresá el identificador alfanumérico completo para ver el importe. El cobro requiere confirmación.</DialogDescription>
               </DialogHeader>
               <div className="grid gap-2">
-                <Label htmlFor="stay-search">Patente parcial</Label>
+                <Label htmlFor="stay-search">Identificador exacto</Label>
                 <Input
                   aria-describedby="stay-search-help"
                   aria-invalid={!parsedSearchQuery.success}
@@ -696,33 +509,23 @@ export function EmployeeTerminal() {
                   id="stay-search"
                   onChange={(event) => {
                     setSearchQuery(event.currentTarget.value.toUpperCase());
-                    setSelectedStayId("");
+                    setPaymentError("");
                   }}
-                  placeholder="Ej.: 782"
+                  placeholder="Ej.: 782Z"
                   value={searchQuery}
                 />
                 <p className="text-xs leading-5 text-muted-foreground" id="stay-search-help">
-                  Buscá por cualquier fragmento de letras o números. La búsqueda distingue cada estadía por su ID interno.
+                  Escribí letras o números tal como se registraron. No se aceptan coincidencias parciales.
                 </p>
                 {!parsedSearchQuery.success && (
                   <p className="text-sm text-destructive" role="alert">Usá solo letras y números para buscar.</p>
                 )}
               </div>
-              <div aria-live="polite" className="grid max-h-52 gap-2 overflow-y-auto">
-                {parsedSearchQuery.success && searchQuery.trim() && activeStays.length > 0 && activeStays.map((stay) => (
-                  <StayOption
-                    key={stay.id}
-                    onSelect={() => setSelectedStayId(stay.id)}
-                    selected={selectedStayId === stay.id}
-                    stay={stay}
-                  />
-                ))}
-                {parsedSearchQuery.success && searchQuery.trim() && !activeStays.length && (
-                  <p className="rounded-xl border border-dashed border-border px-4 py-5 text-center text-sm text-muted-foreground">No encontramos estadías activas con ese fragmento.</p>
-                )}
-              </div>
+              {parsedSearchQuery.success && searchQuery.trim() && !selectedStay ? (
+                <p aria-live="polite" className="rounded-xl border border-dashed border-border px-4 py-5 text-center text-sm text-muted-foreground">No hay una estadía activa con ese identificador exacto.</p>
+              ) : null}
               {selectedStay && selectedPrice && (
-                <div className="grid gap-4 rounded-2xl bg-muted p-4">
+                <div aria-live="polite" className="grid gap-4 rounded-2xl bg-muted p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <p className="text-sm font-semibold text-primary">Ticket #{selectedStay.ticketNumber} · {CATEGORY_DETAILS[selectedStay.category].label}</p>
@@ -824,28 +627,5 @@ export function EmployeeTerminal() {
         </DialogContent>
       </Dialog>
     </main>
-  );
-}
-
-function StayOption({
-  onSelect,
-  selected,
-  stay,
-}: Readonly<{ onSelect: () => void; selected: boolean; stay: DemoStay }>) {
-  return (
-    <Button
-      aria-pressed={selected}
-      className="h-auto min-h-12 w-full justify-between rounded-xl px-3 py-2 text-left"
-      onClick={onSelect}
-      type="button"
-      variant={getSelectionVariant(selected)}
-    >
-      <span className="grid min-w-0 gap-0.5">
-        <span className="truncate font-mono text-sm font-bold">{stay.plateFragment}</span>
-        <span className="text-xs font-normal">Ticket #{stay.ticketNumber} · {CATEGORY_DETAILS[stay.category].label} · {formatStayDateTime(stay.enteredAt)}</span>
-        <span className="truncate font-mono text-[10px] font-normal opacity-80">ID {stay.id}</span>
-      </span>
-      <span className="ml-2 shrink-0 text-xs">{selected && "Elegida"}{!selected && "Elegir"}</span>
-    </Button>
   );
 }

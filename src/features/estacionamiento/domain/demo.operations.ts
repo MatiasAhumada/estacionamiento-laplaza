@@ -36,10 +36,19 @@ function registerEntry(state: DemoState, action: Extract<DemoAction, { type: "re
     return reject(state, DEMO_MESSAGES.invalidPlate);
   }
 
+  const normalizedPlateFragment = normalizePlateFragment(action.plateFragment);
+  const hasActiveDuplicate = state.stays.some(
+    (stay) => stay.status === "active" && normalizePlateFragment(stay.plateFragment) === normalizedPlateFragment,
+  );
+
+  if (hasActiveDuplicate) {
+    return reject(state, "Ya existe una estadía activa con ese identificador.");
+  }
+
   const stay: DemoStay = {
     id: action.id,
     ticketNumber: state.nextTicketNumber,
-    plateFragment: normalizePlateFragment(action.plateFragment),
+    plateFragment: normalizedPlateFragment,
     category: action.category,
     enteredAt: action.occurredAt,
     enteredByEmployeeId: activeShift.employeeId,

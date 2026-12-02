@@ -62,7 +62,7 @@ export const DEMO_SEED_STATE: DemoState = {
     {
       id: "stay-active-002",
       ticketNumber: 4,
-      plateFragment: "782Z",
+      plateFragment: "VAN4",
       category: "camioneta",
       enteredAt: "2026-11-09T09:10:00.000-03:00",
       enteredByEmployeeId: "employee-ana",

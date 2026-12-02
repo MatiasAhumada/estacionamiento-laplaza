@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import { DEMO_SEED_STATE } from "@/constants/demo-fixture.constant";
 import { applyDemoAction } from "./demo.operations";
 import { normalizePlateFragment } from "./plate";
-import { selectActiveStaySummaries, selectActiveStays, selectCashSummary, selectDailyRevenue, selectMatchingActiveStays, selectOccupancy } from "./selectors";
+import { selectActiveStaySummaries, selectActiveStays, selectCashSummary, selectDailyRevenue, selectExactActiveStay, selectMatchingActiveStays, selectOccupancy } from "./selectors";
 import { selectMovementRecords } from "./reporting";
 import { calculateStayPrice } from "./tariff";
 import { entrySchema } from "../validation/entry.schema";
@@ -34,29 +34,53 @@ describe("estado demo del estacionamiento", () => {
     assert.equal(entrySchema.safeParse({ category: "auto", plateFragment: "78-2" }).success, false);
   });
 
-  it("normaliza la patente parcial y permite fragmentos repetidos con estadías distintas", () => {
+  it("normaliza la patente y rechaza identificadores duplicados entre estadías activas", () => {
     assert.equal(normalizePlateFragment(" 782z "), "782Z");
 
-    const result = applyDemoAction(DEMO_SEED_STATE, {
+    const duplicate = applyDemoAction(DEMO_SEED_STATE, {
       type: "register-entry",
       id: "stay-new-duplicate-plate",
       occurredAt: "2026-11-09T11:00:00.000-03:00",
       plateFragment: "782z",
+      category: "moto",
+    });
+
+    assert.equal(duplicate.success, false);
+    assert.equal(duplicate.state.stays.length, DEMO_SEED_STATE.stays.length);
+
+    const newEntry = applyDemoAction(DEMO_SEED_STATE, {
+      type: "register-entry",
+      id: "stay-new-unique-plate",
+      occurredAt: "2026-11-09T11:00:00.000-03:00",
+      plateFragment: " new2 ",
+      category: "moto",
+    });
+
+    assert.equal(newEntry.success, true);
+    assert.equal(newEntry.state.stays.at(-1)?.plateFragment, "NEW2");
+    assert.equal(newEntry.state.stays.at(-1)?.ticketNumber, 6);
+    assert.equal(newEntry.state.stays.at(-1)?.id, "stay-new-unique-plate");
+
+    const historicalReentry = applyDemoAction(DEMO_SEED_STATE, {
+      type: "register-entry",
+      id: "stay-historical-reentry",
+      occurredAt: "2026-11-09T11:00:00.000-03:00",
+      plateFragment: "ab123cd",
       category: "auto",
     });
 
-    assert.equal(result.success, true);
-    assert.equal(result.state.stays.at(-1)?.plateFragment, "782Z");
-    assert.equal(result.state.stays.at(-1)?.ticketNumber, 6);
-    assert.equal(result.state.stays.at(-1)?.id, "stay-new-duplicate-plate");
-    assert.equal(selectMatchingActiveStays(result.state, "782").length, 3);
+    assert.equal(historicalReentry.success, true);
+    assert.equal(historicalReentry.state.stays.at(-1)?.plateFragment, "AB123CD");
   });
 
-  it("distingue coincidencias activas por ID y valida fragmentos de búsqueda", () => {
+  it("resuelve identificadores exactos y valida la búsqueda parcial", () => {
     const matches = selectMatchingActiveStays(DEMO_SEED_STATE, " 782 ");
 
-    assert.equal(matches.length, 2);
-    assert.notEqual(matches[0]?.id, matches[1]?.id);
+    const activeIdentifiers = selectActiveStays(DEMO_SEED_STATE).map((stay) => stay.plateFragment);
+    assert.equal(new Set(activeIdentifiers).size, activeIdentifiers.length);
+    assert.equal(matches.length, 1);
+    assert.equal(selectExactActiveStay(DEMO_SEED_STATE, " 782z ")?.id, "stay-active-001");
+    assert.equal(selectExactActiveStay(DEMO_SEED_STATE, "782")?.id, undefined);
     assert.deepEqual(selectMatchingActiveStays(DEMO_SEED_STATE, "78-2"), []);
     assert.deepEqual(selectMatchingActiveStays(DEMO_SEED_STATE, "ABC"), []);
     assert.equal(staySearchSchema.safeParse(" 782z ").data, "782Z");
